@@ -429,7 +429,7 @@ class TestBeamAttentionVllmApiContract(unittest.TestCase):
         with mock.patch.object(
             cuda_metadata,
             "get_scheduler_metadata",
-            return_value={},
+            return_value=torch.empty(0, dtype=torch.int32),
         ) as scheduler:
             cuda_metadata.get_schedule(
                 builder,
