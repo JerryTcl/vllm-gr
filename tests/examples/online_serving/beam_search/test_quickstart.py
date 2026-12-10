@@ -123,7 +123,6 @@ def workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join((str(tmp_path), str(REPO_ROOT))))
     monkeypatch.setenv("TEST_SERVE_SCENARIO", "success")
     monkeypatch.setenv("VLLM_API_KEY", "test-key")
-    monkeypatch.setenv("VLLM_USE_V2_MODEL_RUNNER", "1")
     monkeypatch.setenv("http_proxy", "http://127.0.0.1:1")
     monkeypatch.setenv("no_proxy", "")
     monkeypatch.setattr(quickstart, "STARTUP_TIMEOUT", 15)
@@ -185,27 +184,23 @@ def test_http_quickstart_verifies_results(
 
 
 @pytest.mark.parametrize(  # type: ignore[misc]
-    ("backend", "override", "runner_env"),
-    [("cuda", None, None), ("cuda", "0", "0"), ("npu", "1", "1")],
+    ("backend", "override"),
+    [("cuda", None), ("cuda", "0"), ("npu", "1")],
 )
-def test_http_quickstart_configures_runner_env(
+def test_http_quickstart_drops_legacy_runner_env(
     backend: str,
     override: str | None,
-    runner_env: str | None,
     workdir: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     if override is None:
-        monkeypatch.delenv("VLLM_USE_V2_MODEL_RUNNER")
+        monkeypatch.delenv("VLLM_USE_V2_MODEL_RUNNER", raising=False)
     else:
         monkeypatch.setenv("VLLM_USE_V2_MODEL_RUNNER", override)
     sys.argv.extend(["--constraint-backend", backend])
     quickstart.main()
     (run_dir,) = workdir.iterdir()
-    assert (
-        f"runner={runner_env!r}"
-        in (run_dir / "server.log").read_text(encoding="utf-8").splitlines()
-    )
+    assert "runner=None" in (run_dir / "server.log").read_text(encoding="utf-8").splitlines()
 
 
 @pytest.mark.parametrize("scenario", ["empty", "bad-sid"])  # type: ignore[misc]
